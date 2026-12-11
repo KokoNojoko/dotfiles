@@ -137,7 +137,10 @@ cleanup() {
         pkill -P "$STEP_PID" 2>/dev/null || true
         kill "$STEP_PID" 2>/dev/null || true
     fi
-    if [[ -n "$SUDO_KEEPALIVE" ]]; then kill "$SUDO_KEEPALIVE" 2>/dev/null || true; fi
+    if [[ -n "$SUDO_KEEPALIVE" ]]; then
+        pkill -P "$SUDO_KEEPALIVE" 2>/dev/null || true     # its sleep
+        kill "$SUDO_KEEPALIVE" 2>/dev/null || true
+    fi
     rm -f "$STEP_NOTE"
     if [[ -t 1 ]]; then printf '\033[?25h'; fi
 }
@@ -361,6 +364,67 @@ step_nerd_font() {
     detail "MesloLGS NF"
 }
 
+win_env() {  # win_env NAME: a Windows environment variable, as a WSL path
+    local value
+    value=$(cd /mnt/c && cmd.exe /d /c "echo %$1%" < /dev/null | tr -d '\r')
+    wslpath -u "$value"
+}
+
+step_windows_font() {
+    # Windows Terminal draws WSL's text with Windows fonts, so MesloLGS NF has
+    # to be installed on the Windows side too. Per-user install: copy the
+    # TTFs the Nerd Font step downloaded into %LOCALAPPDATA%\Microsoft\Windows\Fonts
+    # and register them under HKCU. No admin needed; Windows loads them at
+    # the next sign-in. Then make it Windows Terminal's default font.
+    local local_appdata fonts_dir style file added=0 notes=() settings rc
+    local reg_key='HKCU\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
+    local_appdata=$(win_env LOCALAPPDATA)
+    fonts_dir="$local_appdata/Microsoft/Windows/Fonts"
+    mkdir -p "$fonts_dir"
+    for style in Regular Bold Italic "Bold Italic"; do
+        file="MesloLGS NF $style.ttf"
+        if [[ ! -f "$fonts_dir/$file" ]]; then
+            cp "$HOME/.local/share/fonts/$file" "$fonts_dir/$file"
+            added=$((added + 1))
+        fi
+        reg.exe add "$reg_key" /v "MesloLGS NF $style (TrueType)" /t REG_SZ \
+            /d "$(wslpath -w "$fonts_dir/$file")" /f < /dev/null
+    done
+    if (( added )); then notes+=("font installed"); else notes+=("font already there"); fi
+
+    # Windows Terminal: profiles.defaults.font.face in settings.json (stable
+    # and Preview). A backup is kept next to it as settings.json.bak-dotfiles.
+    for settings in "$local_appdata"/Packages/Microsoft.WindowsTerminal*_8wekyb3d8bbwe/LocalState/settings.json; do
+        if [[ ! -f "$settings" ]]; then continue; fi
+        rc=0
+        python3 -I - "$settings" <<'PY' || rc=$?
+import json, shutil, sys
+path = sys.argv[1]
+with open(path, encoding="utf-8-sig") as f:   # Terminal may write a BOM
+    data = json.load(f)                       # fails on comments: handled below
+profiles = data.setdefault("profiles", {})
+if not isinstance(profiles, dict):            # very old list-style settings
+    sys.exit(4)
+font = profiles.setdefault("defaults", {}).setdefault("font", {})
+if font.get("face") == "MesloLGS NF":
+    sys.exit(3)
+font["face"] = "MesloLGS NF"
+shutil.copyfile(path, path + ".bak-dotfiles")
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(data, f, indent=4, ensure_ascii=False)
+    f.write("\n")
+PY
+        case $rc in
+            0) notes+=("set in Windows Terminal") ;;
+            3) notes+=("Windows Terminal already uses it") ;;
+            *) warning "couldn't edit Windows Terminal's settings; set Settings > Defaults > Appearance > Font face to MesloLGS NF"
+               return ;;
+        esac
+    done
+    if (( added )); then notes+=("sign out of Windows and back in to load it"); fi
+    detail "$(joined "${notes[@]}")"
+}
+
 # ================================
 # Steps: both
 # ================================
@@ -488,7 +552,7 @@ main() {
     fi
     item "Install Oh-My-Zsh, Powerlevel10k, oh-my-tmux and its plugins"
     if [[ "$IS_WSL" == true ]]; then
-        item "Install the MesloLGS Nerd Font"
+        item "Install the MesloLGS Nerd Font in WSL and Windows, for Windows Terminal"
     fi
     item "Install dotstate, which links your configs from this repo"
     if [[ "$IS_WSL" != true ]]; then item "Set up the bottom bar"; fi
@@ -526,8 +590,9 @@ main() {
     fi
     note "Some steps need sudo. Enter your password once, here."
     sudo -v -p "$(printf '%s %sPassword for sudo ›%s ' "$P" "$BLUE$B" "$R")"
-    # Keep sudo's timestamp fresh until the install finishes
-    ( while kill -0 "$$" 2>/dev/null; do sudo -n true 2>/dev/null || true; sleep 50; done ) &
+    # Keep sudo's timestamp fresh until the install finishes. Its output goes
+    # to /dev/null so a leftover `sleep` can't hold a pipe open after exit.
+    ( while kill -0 "$$" 2>/dev/null; do sudo -n true 2>/dev/null || true; sleep 50; done ) > /dev/null 2>&1 &
     SUDO_KEEPALIVE=$!
     echo
 
@@ -557,6 +622,7 @@ main() {
     run_step "tmux plugins"            "cloning..."                   step_tmux_plugins
     if [[ "$IS_WSL" == true ]]; then
         run_step "Nerd Font"           "downloading..."               step_nerd_font
+        run_step "Windows font"        "installing for Windows..."    step_windows_font
     fi
     run_step "dotstate"                "downloading..."               step_dotstate
     if [[ "$IS_WSL" != true ]]; then
@@ -582,7 +648,7 @@ main() {
     printf '  %s╰%s╯%s\n' "$OVERLAY0" "$(rule "$w")" "$R"
     echo
     if [[ "$IS_WSL" == true ]]; then
-        printf '%s %sWSL%s  %sInstall MesloLGS NF in Windows and set it as the Windows Terminal font%s\n' \
+        printf '%s %sWSL%s  %sIf prompt icons show as boxes, sign out of Windows and back in once%s\n' \
             "$P" "$YELLOW$B" "$R" "$SUBTEXT0" "$R"
         echo
     fi
