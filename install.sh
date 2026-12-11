@@ -375,11 +375,10 @@ step_windows_font() {
     # to be installed on the Windows side too. Per-user install: copy the
     # TTFs the Nerd Font step downloaded into %LOCALAPPDATA%\Microsoft\Windows\Fonts
     # and register them under HKCU. No admin needed; Windows loads them at
-    # the next sign-in. Then make it Windows Terminal's default font.
-    local local_appdata fonts_dir style file added=0 notes=() settings rc
+    # the next sign-in.
+    local fonts_dir style file added=0
     local reg_key='HKCU\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
-    local_appdata=$(win_env LOCALAPPDATA)
-    fonts_dir="$local_appdata/Microsoft/Windows/Fonts"
+    fonts_dir="$(win_env LOCALAPPDATA)/Microsoft/Windows/Fonts"
     mkdir -p "$fonts_dir"
     for style in Regular Bold Italic "Bold Italic"; do
         file="MesloLGS NF $style.ttf"
@@ -390,39 +389,95 @@ step_windows_font() {
         reg.exe add "$reg_key" /v "MesloLGS NF $style (TrueType)" /t REG_SZ \
             /d "$(wslpath -w "$fonts_dir/$file")" /f < /dev/null
     done
-    if (( added )); then notes+=("font installed"); else notes+=("font already there"); fi
+    if (( added )); then
+        detail "installed; sign out of Windows and back in to load it"
+    else
+        detail "already installed"
+    fi
+}
 
-    # Windows Terminal: profiles.defaults.font.face in settings.json (stable
-    # and Preview). A backup is kept next to it as settings.json.bak-dotfiles.
-    for settings in "$local_appdata"/Packages/Microsoft.WindowsTerminal*_8wekyb3d8bbwe/LocalState/settings.json; do
+step_windows_terminal() {
+    # Windows Terminal's settings.json (stable and Preview): MesloLGS NF as
+    # the font, and Catppuccin Mocha (from catppuccin/windows-terminal) as
+    # the colour scheme and window theme. The scheme is also set on the
+    # Ubuntu/WSL profiles, because Ubuntu's own scheme wins over the
+    # defaults. The settings from before the first edit are kept as
+    # settings.json.bak-dotfiles.
+    local settings rc found=0 changed=0
+    for settings in "$(win_env LOCALAPPDATA)"/Packages/Microsoft.WindowsTerminal*_8wekyb3d8bbwe/LocalState/settings.json; do
         if [[ ! -f "$settings" ]]; then continue; fi
+        found=1
         rc=0
         python3 -I - "$settings" <<'PY' || rc=$?
-import json, shutil, sys
+import json, os, shutil, sys
+
+NAME = "Catppuccin Mocha"
+SCHEME = {
+    "name": NAME,
+    "cursorColor": "#F5E0DC", "selectionBackground": "#585B70",
+    "background": "#1E1E2E", "foreground": "#CDD6F4",
+    "black": "#45475A", "red": "#F38BA8", "green": "#A6E3A1", "yellow": "#F9E2AF",
+    "blue": "#89B4FA", "purple": "#F5C2E7", "cyan": "#94E2D5", "white": "#BAC2DE",
+    "brightBlack": "#585B70", "brightRed": "#F38BA8", "brightGreen": "#A6E3A1",
+    "brightYellow": "#F9E2AF", "brightBlue": "#89B4FA", "brightPurple": "#F5C2E7",
+    "brightCyan": "#94E2D5", "brightWhite": "#A6ADC8",
+}
+THEME = {
+    "name": NAME,
+    "tab": {"background": "#1E1E2EFF", "showCloseButton": "always", "unfocusedBackground": None},
+    "tabRow": {"background": "#181825FF", "unfocusedBackground": "#11111BFF"},
+    "window": {"applicationTheme": "dark"},
+}
+
 path = sys.argv[1]
 with open(path, encoding="utf-8-sig") as f:   # Terminal may write a BOM
-    data = json.load(f)                       # fails on comments: handled below
+    data = json.load(f)                       # fails on comments: handled in bash
+before = json.dumps(data, sort_keys=True)
+
+def upsert(key, item):                        # replace by name, else append
+    items = data.setdefault(key, [])
+    for i, existing in enumerate(items):
+        if isinstance(existing, dict) and existing.get("name") == item["name"]:
+            items[i] = item
+            return
+    items.append(item)
+
+upsert("schemes", SCHEME)
+upsert("themes", THEME)
+data["theme"] = NAME
 profiles = data.setdefault("profiles", {})
 if not isinstance(profiles, dict):            # very old list-style settings
     sys.exit(4)
-font = profiles.setdefault("defaults", {}).setdefault("font", {})
-if font.get("face") == "MesloLGS NF":
+defaults = profiles.setdefault("defaults", {})
+defaults.setdefault("font", {})["face"] = "MesloLGS NF"
+defaults["colorScheme"] = NAME
+for profile in profiles.get("list", []):
+    source = profile.get("source") or ""
+    if "Wsl" in source or "Canonical" in source or "Ubuntu" in profile.get("name", ""):
+        profile["colorScheme"] = NAME
+
+if json.dumps(data, sort_keys=True) == before:
     sys.exit(3)
-font["face"] = "MesloLGS NF"
-shutil.copyfile(path, path + ".bak-dotfiles")
+if not os.path.exists(path + ".bak-dotfiles"):
+    shutil.copyfile(path, path + ".bak-dotfiles")
 with open(path, "w", encoding="utf-8") as f:
     json.dump(data, f, indent=4, ensure_ascii=False)
     f.write("\n")
 PY
         case $rc in
-            0) notes+=("set in Windows Terminal") ;;
-            3) notes+=("Windows Terminal already uses it") ;;
-            *) warning "couldn't edit Windows Terminal's settings; set Settings > Defaults > Appearance > Font face to MesloLGS NF"
+            0) changed=1 ;;
+            3) ;;
+            *) warning "couldn't edit settings.json; pick MesloLGS NF and Catppuccin Mocha in Terminal's Settings > Defaults > Appearance"
                return ;;
         esac
     done
-    if (( added )); then notes+=("sign out of Windows and back in to load it"); fi
-    detail "$(joined "${notes[@]}")"
+    if (( ! found )); then
+        warning "settings not found; open Windows Terminal once, then rerun"
+    elif (( changed )); then
+        detail "MesloLGS NF, Catppuccin Mocha"
+    else
+        detail "already MesloLGS NF, Catppuccin Mocha"
+    fi
 }
 
 # ================================
@@ -552,7 +607,8 @@ main() {
     fi
     item "Install Oh-My-Zsh, Powerlevel10k, oh-my-tmux and its plugins"
     if [[ "$IS_WSL" == true ]]; then
-        item "Install the MesloLGS Nerd Font in WSL and Windows, for Windows Terminal"
+        item "Install the MesloLGS Nerd Font in WSL and Windows"
+        item "Set Windows Terminal to MesloLGS NF and Catppuccin Mocha"
     fi
     item "Install dotstate, which links your configs from this repo"
     if [[ "$IS_WSL" != true ]]; then item "Set up the bottom bar"; fi
@@ -623,6 +679,7 @@ main() {
     if [[ "$IS_WSL" == true ]]; then
         run_step "Nerd Font"           "downloading..."               step_nerd_font
         run_step "Windows font"        "installing for Windows..."    step_windows_font
+        run_step "Windows Terminal"    "updating settings..."         step_windows_terminal
     fi
     run_step "dotstate"                "downloading..."               step_dotstate
     if [[ "$IS_WSL" != true ]]; then
