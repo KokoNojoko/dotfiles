@@ -12,7 +12,12 @@
 
 set -eo pipefail
 
-DOTFILES="$HOME/Documents/dotfiles"
+# The repo is wherever this script lives, so a clone anywhere works.
+DOTFILES="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+case "$DOTFILES" in
+    "$HOME"/*) DOTFILES_SHOWN="~${DOTFILES#"$HOME"}" ;;
+    *)         DOTFILES_SHOWN="$DOTFILES" ;;
+esac
 LOG="$HOME/.dotfiles-install.log"
 LOG_SHOWN="~${LOG#"$HOME"}"            # how the path is printed
 OS="$(uname -s)"
@@ -414,6 +419,11 @@ main() {
         error "Koko's Dotfiles are for macOS and WSL only."
         exit 1
     fi
+    if [[ ! -f "$DOTFILES/packages/apt.txt" || ! -f "$DOTFILES/packages/brew.txt" ]]; then
+        error "Can't find the package lists in $DOTFILES_SHOWN/packages."
+        note "Run install.sh from inside the cloned repo."
+        exit 1
+    fi
 
     # ── Welcome ──
     printf '%s %s%sWelcome to Koko'"'"'s Dotfiles!%s\n' "$P" "$TEXT" "$B" "$R"
@@ -484,13 +494,14 @@ main() {
     echo
 
     # ── Done ──
-    local w=50
+    local w=50 repo_line="   repo $DOTFILES_SHOWN, then pick"
+    if (( ${#repo_line} + 4 > w )); then w=$(( ${#repo_line} + 4 )); fi
     line() { printf '  %s│%s  %s%-*s%s%s│%s\n' "$OVERLAY0" "$R" "$2" $((w - 2)) "$1" "$R" "$OVERLAY0" "$R"; }
     printf '  %s╭─ %s%sAll done%s%s %s╮%s\n' "$OVERLAY0" "$GREEN" "$B" "$R" "$OVERLAY0" "$(rule $((w - 11)))" "$R"
     line "" ""
     line "Next steps" "$TEXT$B"
     line "1  Run ~/.local/bin/dotstate: Local mode," "$SUBTEXT1"
-    line "   repo ~/Documents/dotfiles, then pick" "$SUBTEXT1"
+    line "$repo_line" "$SUBTEXT1"
     line "   this machine's profile" "$SUBTEXT1"
     line "2  Restart your terminal" "$SUBTEXT1"
     line "3  Open tmux; plugins install on first run" "$SUBTEXT1"
