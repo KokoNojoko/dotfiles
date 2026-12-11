@@ -7,4 +7,3 @@ Flow-Launcher.Flow-Launcher  # Flow Launcher
 Microsoft.Teams              # Teams
 Anthropic.Claude             # Claude
 Obsidian.Obsidian            # Obsidian
-AutoHotkey.AutoHotkey        # AutoHotkey

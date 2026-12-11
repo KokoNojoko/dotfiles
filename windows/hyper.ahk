@@ -2,8 +2,10 @@
 ; Hold Caps Lock and press another key to send Hyper+key. Caps Lock on its
 ; own does nothing.
 ;
-; install.sh copies this file into the Windows Startup folder and starts it,
-; so edit it here and rerun install.sh to update it.
+; install.sh copies this file next to a portable AutoHotkey in
+; %LOCALAPPDATA%\Programs\AutoHotkey, adds a "Hyper key" shortcut to the
+; Windows Startup folder and starts it. Edit it here and rerun install.sh
+; to update it.
 ;
 ; Windows also uses Hyper+D/L/N/O/P/T/W/X/Y to open Office apps, OneDrive
 ; and LinkedIn, so avoid binding those letters.

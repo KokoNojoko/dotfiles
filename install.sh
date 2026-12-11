@@ -249,13 +249,18 @@ step_neovim() {
     detail "$(nvim --version | sed -n 1p)"
 }
 
+latest_tag() {  # latest_tag <owner/repo>: the tag of its latest GitHub release
+    curl -fsSL "https://api.github.com/repos/$1/releases/latest" \
+        | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p'
+}
+
 github_release() {
     # github_release <owner/repo> <binary> <file name>
     # Installs the latest release's binary into /usr/local/bin. In the file
     # name, {version} is the tag without its "v" and {arch} is x86_64 or arm64.
     local repo=$1 bin=$2 file=$3 tag arch tmp
     if command -v "$bin" &> /dev/null; then detail "already installed"; return; fi
-    tag=$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest" | grep -Po '"tag_name": *"\K[^"]*')
+    tag=$(latest_tag "$repo")
     arch=$(uname -m)
     if [[ "$arch" == "aarch64" ]]; then arch=arm64; fi
     file=${file//\{version\}/${tag#v}}
@@ -350,22 +355,40 @@ win_ps() {  # run a PowerShell command on the Windows side, print its output
 
 step_hyper_key() {
     # Caps Lock → Hyper with AutoHotkey (windows/hyper.ahk), like Karabiner
-    # on the Mac. The script is copied (Windows can't start it from the WSL
-    # disk at login) into the Startup folder, then started now.
-    local startup script
+    # on the Mac. Uses AutoHotkey's portable zip, so no installer, winget or
+    # admin rights: it goes in %LOCALAPPDATA%\Programs\AutoHotkey with
+    # hyper.ahk beside it, and a Startup shortcut runs it at login. Both
+    # live on the Windows disk, since Windows can't start them from WSL's.
+    local dir exe script startup tag tmp
+    dir="$(wslpath -u "$(win_ps '$env:LOCALAPPDATA')")/Programs/AutoHotkey"
+    exe="$dir/AutoHotkey64.exe"
+    script="$dir/hyper.ahk"
     startup=$(wslpath -u "$(win_ps "[Environment]::GetFolderPath('Startup')")")
-    script="$startup/hyper.ahk"
+
+    if [[ ! -f "$exe" ]]; then
+        tag=$(latest_tag AutoHotkey/AutoHotkey)
+        tmp=$(mktemp -d)
+        curl -fsSLo "$tmp/ahk.zip" \
+            "https://github.com/AutoHotkey/AutoHotkey/releases/download/$tag/AutoHotkey_${tag#v}.zip"
+        mkdir -p "$dir"
+        unzip -oq "$tmp/ahk.zip" -d "$dir"
+        rm -rf "$tmp"
+    fi
     cp "$DOTFILES/windows/hyper.ahk" "$script"
+
+    # An earlier version of this step put hyper.ahk itself in Startup; without
+    # an installed AutoHotkey, Windows would ask how to open it at every login.
+    rm -f "$startup/hyper.ahk"
+
+    # Startup shortcut: AutoHotkey64.exe "<dir>\hyper.ahk"
+    win_ps "\$s = (New-Object -ComObject WScript.Shell).CreateShortcut('$(wslpath -w "$startup")\\Hyper key.lnk'); \$s.TargetPath = '$(wslpath -w "$exe")'; \$s.Arguments = '\"$(wslpath -w "$script")\"'; \$s.Save()"
 
     # Stop Ctrl+Shift+Alt+Win on its own from opening the Microsoft 365 app.
     # Per-user setting; undo with: reg.exe delete 'HKCU\Software\Classes\ms-officeapp\Shell' /f
     reg.exe add 'HKCU\Software\Classes\ms-officeapp\Shell\Open\Command' /t REG_SZ /d rundll32 /f < /dev/null
 
-    if [[ -z "$(win_ps "(Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\\.ahk' -ErrorAction SilentlyContinue).'(default)'")" ]]; then
-        warning "AutoHotkey isn't installed; script is in Startup for after it is"
-        return
-    fi
-    win_ps "Start-Process -FilePath '$(wslpath -w "$script")'"
+    # Start it now (#SingleInstance Force replaces a copy that's already running)
+    win_ps "Start-Process -FilePath '$(wslpath -w "$exe")' -ArgumentList '\"$(wslpath -w "$script")\"'"
     detail "Caps Lock is Hyper; starts at login"
 }
 
