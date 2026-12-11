@@ -248,19 +248,28 @@ step_neovim() {
     detail "$(nvim --version | sed -n 1p)"
 }
 
-step_lazygit() {
-    if command -v lazygit &> /dev/null; then detail "already installed"; return; fi
-    local version arch tmp
-    version=$(curl -fsSL "https://api.github.com/repos/jesseduffield/lazygit/releases/latest" | grep -Po '"tag_name": *"v\K[^"]*')
+github_release() {
+    # github_release <owner/repo> <binary> <file name>
+    # Installs the latest release's binary into /usr/local/bin. In the file
+    # name, {version} is the tag without its "v" and {arch} is x86_64 or arm64.
+    local repo=$1 bin=$2 file=$3 tag arch tmp
+    if command -v "$bin" &> /dev/null; then detail "already installed"; return; fi
+    tag=$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest" | grep -Po '"tag_name": *"\K[^"]*')
     arch=$(uname -m)
     if [[ "$arch" == "aarch64" ]]; then arch=arm64; fi
+    file=${file//\{version\}/${tag#v}}
+    file=${file//\{arch\}/$arch}
     tmp=$(mktemp -d)
-    curl -fsSLo "$tmp/lazygit.tar.gz" "https://github.com/jesseduffield/lazygit/releases/latest/download/lazygit_${version}_Linux_${arch}.tar.gz"
-    tar -C "$tmp" -xf "$tmp/lazygit.tar.gz" lazygit
-    sudo install "$tmp/lazygit" /usr/local/bin
+    curl -fsSLo "$tmp/$file" "https://github.com/$repo/releases/download/$tag/$file"
+    tar -C "$tmp" -xzf "$tmp/$file" "$bin"
+    sudo install "$tmp/$bin" /usr/local/bin
     rm -rf "$tmp"
-    detail "v$version"
+    detail "$tag"
 }
+
+step_lazygit() { github_release jesseduffield/lazygit lazygit 'lazygit_{version}_linux_{arch}.tar.gz'; }
+step_lazysql() { github_release jorgerojas26/lazysql lazysql 'lazysql_Linux_{arch}.tar.gz'; }
+step_lazyssh() { github_release Adembc/lazyssh     lazyssh 'lazyssh_Linux_{arch}.tar.gz'; }
 
 step_lazydocker() {
     if command -v lazydocker &> /dev/null || [[ -x "$HOME/.local/bin/lazydocker" ]]; then
@@ -290,20 +299,24 @@ step_win32yank() {
 
 step_windows_apps() {
     if ! command -v winget.exe &> /dev/null; then warning "winget.exe not found, skipped"; return; fi
-    local app installed=0 missed=()
+    local app installed=0 present=0 failed=()
     while IFS= read -r app || [[ -n "$app" ]]; do
+        app=${app%$'\r'}
         if [[ -z "$app" || "$app" == \#* ]]; then continue; fi
-        if winget.exe install --id "$app" -e --silent \
+        # Check first: winget install exits non-zero for an app that's already there
+        if winget.exe list --id "$app" -e --accept-source-agreements; then
+            present=$((present + 1))
+        elif winget.exe install --id "$app" -e --silent \
             --accept-package-agreements --accept-source-agreements; then
             installed=$((installed + 1))
         else
-            missed+=("$app")
+            failed+=("$app")
         fi
     done < "$DOTFILES/packages/winget.txt"
-    if (( ${#missed[@]} )); then
-        warning "failed or already installed: ${missed[*]}"
+    if (( ${#failed[@]} )); then
+        warning "failed: ${failed[*]} (see log)"
     else
-        detail "$installed apps"
+        detail "$installed installed, $present already there"
     fi
 }
 
@@ -431,9 +444,13 @@ main() {
     echo
     say "Here's what this will do:"
     if [[ "$IS_WSL" == true ]]; then
-        item "Install packages with apt, and Windows apps with winget"
+        item "Install zsh, tmux, fzf, ripgrep, fd and delta with apt"
+        item "Install Neovim, lazygit, lazydocker, lazysql, lazyssh and fastfetch"
+        item "Install GlazeWM, yasb and Flow Launcher on Windows with winget"
     else
-        item "Install packages and apps with Homebrew"
+        item "Install Homebrew, Neovim, tmux, sketchybar and other CLI tools"
+        item "Install lazygit, lazydocker, lazysql, lazyssh and fastfetch"
+        item "Install Ghostty"
     fi
     item "Install Oh-My-Zsh, Powerlevel10k, oh-my-tmux and its plugins"
     if [[ "$IS_WSL" == true ]]; then item "Install the MesloLGS Nerd Font"; fi
@@ -445,6 +462,12 @@ main() {
     echo
 
     # ── Questions, all up front so the rest runs unattended ──
+    # One yes/no for everything: the configs expect all of these tools.
+    ask "Install all of this?" "[Y/n]"
+    if [[ $REPLY =~ ^[Nn] ]]; then
+        note "Okay, nothing was installed."
+        exit 0
+    fi
     ask "Is this a work machine?" "[y/N]"
     if [[ $REPLY =~ ^[Yy]$ ]]; then
         IS_WORK_MACHINE=true
@@ -469,6 +492,8 @@ main() {
         run_step "Neovim"              "downloading..."               step_neovim
         run_step "Lazygit"             "downloading..."               step_lazygit
         run_step "Lazydocker"          "downloading..."               step_lazydocker
+        run_step "Lazysql"             "downloading..."               step_lazysql
+        run_step "Lazyssh"             "downloading..."               step_lazyssh
         run_step "Fastfetch"           "installing..."                step_fastfetch
         run_step "win32yank"           "downloading..."               step_win32yank
         run_step "Windows apps"        "approve any Windows pop-ups"  step_windows_apps

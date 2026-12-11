@@ -11,3 +11,5 @@ ripgrep
 fd
 sketchybar
 git-delta
+lazysql
+lazyssh
