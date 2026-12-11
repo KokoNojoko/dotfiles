@@ -298,32 +298,47 @@ step_win32yank() {
     rm -rf "$tmp"
 }
 
+winget_apps() {
+    # Prints "<id><TAB><name>" for each app in packages/winget.txt, where a
+    # line is "<winget id>  # <name>" (the name defaults to the id).
+    local line id name
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line=${line%$'\r'}
+        id=${line%%#*}
+        id=${id//[[:space:]]/}
+        if [[ -z "$id" ]]; then continue; fi
+        name=$id
+        if [[ "$line" == *#* ]]; then
+            name=${line#*#}
+            name=${name#"${name%%[![:space:]]*}"}
+        fi
+        printf '%s\t%s\n' "$id" "$name"
+    done < "$DOTFILES/packages/winget.txt"
+}
+
+joined() { local s; s=$(printf '%s, ' "$@"); printf '%s' "${s%, }"; }
+
 step_windows_apps() {
     if ! command -v winget.exe &> /dev/null; then warning "winget.exe not found, skipped"; return; fi
-    local app present=0 new=() failed=() list msg
+    local id name present=0 new=() failed=() msg
     # The list is read on fd 3 and winget gets /dev/null: Windows programs
     # started from WSL swallow whatever is waiting on stdin, which used to
     # end this loop after the first app.
-    while IFS= read -r app <&3 || [[ -n "$app" ]]; do
-        app=${app%$'\r'}
-        if [[ -z "$app" || "$app" == \#* ]]; then continue; fi
+    while IFS=$'\t' read -r id name <&3; do
         # Check first: winget install exits non-zero for an app that's already there
-        if winget.exe list --id "$app" -e --accept-source-agreements < /dev/null; then
+        if winget.exe list --id "$id" -e --accept-source-agreements < /dev/null; then
             present=$((present + 1))
-        elif winget.exe install --id "$app" -e --silent \
+        elif winget.exe install --id "$id" -e --silent \
             --accept-package-agreements --accept-source-agreements < /dev/null; then
-            new+=("${app##*.}")
+            new+=("$name")
         else
-            failed+=("$app")
+            failed+=("$name")
         fi
-    done 3< "$DOTFILES/packages/winget.txt"
+    done 3< <(winget_apps)
     msg="$present already there"
-    if (( ${#new[@]} )); then
-        list=$(printf '%s, ' "${new[@]}")
-        msg="installed ${list%, }; $msg"
-    fi
+    if (( ${#new[@]} )); then msg="installed $(joined "${new[@]}"); $msg"; fi
     if (( ${#failed[@]} )); then
-        warning "failed: ${failed[*]}; $msg"
+        warning "failed: $(joined "${failed[@]}"); $msg"
     else
         detail "$msg"
     fi
@@ -457,7 +472,10 @@ main() {
     if [[ "$IS_WSL" == true ]]; then
         item "Install zsh, tmux, fzf, ripgrep, fd and delta with apt"
         item "Install Neovim, lazygit, lazydocker, lazysql, lazyssh and fastfetch"
-        item "Install GlazeWM, Zebar, yasb and Flow Launcher on Windows with winget"
+        local app_names=() app_id app_name
+        while IFS=$'\t' read -r app_id app_name; do app_names+=("$app_name"); done < <(winget_apps)
+        item "Install Windows apps with winget:"
+        printf '%s       %s%s%s\n' "$P" "$SUBTEXT0" "$(joined "${app_names[@]}")" "$R"
     else
         item "Install Homebrew, Neovim, tmux, sketchybar and other CLI tools"
         item "Install lazygit, lazydocker, lazysql, lazyssh and fastfetch"

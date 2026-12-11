@@ -1,6 +1,9 @@
-# Windows apps installed via winget
+# Windows apps installed via winget (WSL only)
+# One per line: <winget id>  # <name install.sh shows>
 # Verify IDs with: winget search <name>
-glzr-io.glazewm
-glzr-io.zebar
-AmN.yasb
-Flow-Launcher.Flow-Launcher
+glzr-io.glazewm              # GlazeWM
+glzr-io.zebar                # Zebar
+Flow-Launcher.Flow-Launcher  # Flow Launcher
+Microsoft.Teams              # Teams
+Anthropic.Claude             # Claude
+Obsidian.Obsidian            # Obsidian
