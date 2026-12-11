@@ -23,5 +23,9 @@ packages = []
 [[profiles]]
 name = "Work-Wsl"
 description = "Work laptop setup"
-synced_files = []
+synced_files = [
+    ".config/nvim",
+    ".p10k.zsh",
+    ".zshrc",
+]
 packages = []
