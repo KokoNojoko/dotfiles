@@ -349,49 +349,6 @@ step_windows_apps() {
     fi
 }
 
-win_ps() {  # run a PowerShell command on the Windows side, print its output
-    powershell.exe -NoProfile -NonInteractive -Command "$1" < /dev/null | tr -d '\r'
-}
-
-step_hyper_key() {
-    # Caps Lock → Hyper with AutoHotkey (windows/hyper.ahk), like Karabiner
-    # on the Mac. Uses AutoHotkey's portable zip, so no installer, winget or
-    # admin rights: it goes in %LOCALAPPDATA%\Programs\AutoHotkey with
-    # hyper.ahk beside it, and a Startup shortcut runs it at login. Both
-    # live on the Windows disk, since Windows can't start them from WSL's.
-    local dir exe script startup tag tmp
-    dir="$(wslpath -u "$(win_ps '$env:LOCALAPPDATA')")/Programs/AutoHotkey"
-    exe="$dir/AutoHotkey64.exe"
-    script="$dir/hyper.ahk"
-    startup=$(wslpath -u "$(win_ps "[Environment]::GetFolderPath('Startup')")")
-
-    if [[ ! -f "$exe" ]]; then
-        tag=$(latest_tag AutoHotkey/AutoHotkey)
-        tmp=$(mktemp -d)
-        curl -fsSLo "$tmp/ahk.zip" \
-            "https://github.com/AutoHotkey/AutoHotkey/releases/download/$tag/AutoHotkey_${tag#v}.zip"
-        mkdir -p "$dir"
-        unzip -oq "$tmp/ahk.zip" -d "$dir"
-        rm -rf "$tmp"
-    fi
-    cp "$DOTFILES/windows/hyper.ahk" "$script"
-
-    # An earlier version of this step put hyper.ahk itself in Startup; without
-    # an installed AutoHotkey, Windows would ask how to open it at every login.
-    rm -f "$startup/hyper.ahk"
-
-    # Startup shortcut: AutoHotkey64.exe "<dir>\hyper.ahk"
-    win_ps "\$s = (New-Object -ComObject WScript.Shell).CreateShortcut('$(wslpath -w "$startup")\\Hyper key.lnk'); \$s.TargetPath = '$(wslpath -w "$exe")'; \$s.Arguments = '\"$(wslpath -w "$script")\"'; \$s.Save()"
-
-    # Stop Ctrl+Shift+Alt+Win on its own from opening the Microsoft 365 app.
-    # Per-user setting; undo with: reg.exe delete 'HKCU\Software\Classes\ms-officeapp\Shell' /f
-    reg.exe add 'HKCU\Software\Classes\ms-officeapp\Shell\Open\Command' /t REG_SZ /d rundll32 /f < /dev/null
-
-    # Start it now (#SingleInstance Force replaces a copy that's already running)
-    win_ps "Start-Process -FilePath '$(wslpath -w "$exe")' -ArgumentList '\"$(wslpath -w "$script")\"'"
-    detail "Caps Lock is Hyper; starts at login"
-}
-
 step_nerd_font() {
     local dir="$HOME/.local/share/fonts" style
     if [[ -f "$dir/MesloLGS NF Regular.ttf" ]]; then detail "already installed"; return; fi
@@ -531,7 +488,6 @@ main() {
     fi
     item "Install Oh-My-Zsh, Powerlevel10k, oh-my-tmux and its plugins"
     if [[ "$IS_WSL" == true ]]; then
-        item "Make Caps Lock a Hyper key with AutoHotkey, like Karabiner on the Mac"
         item "Install the MesloLGS Nerd Font"
     fi
     item "Install dotstate, which links your configs from this repo"
@@ -589,7 +545,6 @@ main() {
         run_step "Fastfetch"           "installing..."                step_fastfetch
         run_step "win32yank"           "downloading..."               step_win32yank
         run_step "Windows apps"        "approve any Windows pop-ups"  step_windows_apps
-        run_step "Hyper key"           "setting up..."                step_hyper_key
     else
         run_step "Homebrew"            "installing..."                step_homebrew
         if [[ -x /opt/homebrew/bin/brew ]]; then eval "$(/opt/homebrew/bin/brew shellenv)"; fi
