@@ -23,6 +23,7 @@ LOG_SHOWN="~${LOG#"$HOME"}"            # how the path is printed
 OS="$(uname -s)"
 IS_WSL=false
 IS_WORK_MACHINE=false
+KEEP_GIT_IDENTITY=false
 GIT_NAME=""
 GIT_EMAIL=""
 
@@ -299,24 +300,32 @@ step_win32yank() {
 
 step_windows_apps() {
     if ! command -v winget.exe &> /dev/null; then warning "winget.exe not found, skipped"; return; fi
-    local app installed=0 present=0 failed=()
-    while IFS= read -r app || [[ -n "$app" ]]; do
+    local app present=0 new=() failed=() list msg
+    # The list is read on fd 3 and winget gets /dev/null: Windows programs
+    # started from WSL swallow whatever is waiting on stdin, which used to
+    # end this loop after the first app.
+    while IFS= read -r app <&3 || [[ -n "$app" ]]; do
         app=${app%$'\r'}
         if [[ -z "$app" || "$app" == \#* ]]; then continue; fi
         # Check first: winget install exits non-zero for an app that's already there
-        if winget.exe list --id "$app" -e --accept-source-agreements; then
+        if winget.exe list --id "$app" -e --accept-source-agreements < /dev/null; then
             present=$((present + 1))
         elif winget.exe install --id "$app" -e --silent \
-            --accept-package-agreements --accept-source-agreements; then
-            installed=$((installed + 1))
+            --accept-package-agreements --accept-source-agreements < /dev/null; then
+            new+=("${app##*.}")
         else
             failed+=("$app")
         fi
-    done < "$DOTFILES/packages/winget.txt"
+    done 3< "$DOTFILES/packages/winget.txt"
+    msg="$present already there"
+    if (( ${#new[@]} )); then
+        list=$(printf '%s, ' "${new[@]}")
+        msg="installed ${list%, }; $msg"
+    fi
     if (( ${#failed[@]} )); then
-        warning "failed: ${failed[*]} (see log)"
+        warning "failed: ${failed[*]}; $msg"
     else
-        detail "$installed installed, $present already there"
+        detail "$msg"
     fi
 }
 
@@ -391,7 +400,9 @@ step_dotstate() {
 }
 
 step_git() {
-    if [[ "$IS_WORK_MACHINE" == true ]]; then
+    if [[ "$KEEP_GIT_IDENTITY" == true ]]; then
+        detail "kept $(git config --global user.name)"
+    elif [[ "$IS_WORK_MACHINE" == true ]]; then
         if [[ -n "$GIT_NAME" ]]; then git config --global user.name "$GIT_NAME"; fi
         if [[ -n "$GIT_EMAIL" ]]; then git config --global user.email "$GIT_EMAIL"; fi
         detail "work identity set; add SSH keys or a token for GitLab"
@@ -446,7 +457,7 @@ main() {
     if [[ "$IS_WSL" == true ]]; then
         item "Install zsh, tmux, fzf, ripgrep, fd and delta with apt"
         item "Install Neovim, lazygit, lazydocker, lazysql, lazyssh and fastfetch"
-        item "Install GlazeWM, yasb and Flow Launcher on Windows with winget"
+        item "Install GlazeWM, Zebar, yasb and Flow Launcher on Windows with winget"
     else
         item "Install Homebrew, Neovim, tmux, sketchybar and other CLI tools"
         item "Install lazygit, lazydocker, lazysql, lazyssh and fastfetch"
@@ -468,13 +479,25 @@ main() {
         note "Okay, nothing was installed."
         exit 0
     fi
-    ask "Is this a work machine?" "[y/N]"
-    if [[ $REPLY =~ ^[Yy]$ ]]; then
-        IS_WORK_MACHINE=true
-        ask "  Git name ›"
-        GIT_NAME=$REPLY
-        ask "  Git email ›"
-        GIT_EMAIL=$REPLY
+    # Git identity: keep one that's already set (a rerun, or a personal
+    # machine whose .gitconfig dotstate already linked); otherwise ask.
+    local git_name="" git_email=""
+    if command -v git &> /dev/null; then
+        git_name=$(git config --global user.name || true)
+        git_email=$(git config --global user.email || true)
+    fi
+    if [[ -n "$git_name" && -n "$git_email" ]]; then
+        KEEP_GIT_IDENTITY=true
+        printf '%s %sGit%s  %skeeping %s <%s>%s\n' "$P" "$SAPPHIRE$B" "$R" "$TEXT" "$git_name" "$git_email" "$R"
+    else
+        ask "Is this a work machine?" "[y/N]"
+        if [[ $REPLY =~ ^[Yy]$ ]]; then
+            IS_WORK_MACHINE=true
+            ask "  Git name ›"
+            GIT_NAME=$REPLY
+            ask "  Git email ›"
+            GIT_EMAIL=$REPLY
+        fi
     fi
     note "Some steps need sudo. Enter your password once, here."
     sudo -v -p "$(printf '%s %sPassword for sudo ›%s ' "$P" "$BLUE$B" "$R")"
