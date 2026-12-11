@@ -30,7 +30,7 @@ Full install output goes to `~/.dotfiles-install.log`.
 
 | Folder          | Used by                  | Holds                                                    |
 |-----------------|--------------------------|----------------------------------------------------------|
-| `Personal-Mac/` | My Mac                   | zsh, p10k, git, Neovim, Ghostty, sketchybar, bottombar, AeroSpace |
+| `Personal-Mac/` | My Mac                   | zsh, p10k, git, Neovim, Ghostty, sketchybar, bottombar, syswatch, AeroSpace |
 | `Work-Wsl/`     | My work laptop (WSL)     | zsh (with .NET and WSL bits), p10k, Neovim               |
 | `common/`       | Every profile            | oh-my-tmux config (`.tmux.conf.local`)                   |
 
@@ -47,9 +47,14 @@ other machines. Which files belong to which profile is listed in
 **On macOS** (Homebrew)
 - CLI tools from `packages/brew.txt`: Neovim, tmux, fzf, ripgrep, fd, bat,
   delta, btop, yazi, lazygit, lazydocker, lazysql, lazyssh, fastfetch,
-  sketchybar
+  sketchybar, terminal-notifier
 - Apps from `packages/brew-cask.txt`: Ghostty
 - The bottom bar, a second sketchybar instance started at login
+- System watch: checks memory, swap and disk every 5 minutes and alerts
+  (notification + red bar icon) when a limit is crossed. Limits are at the top
+  of `Personal-Mac/.config/syswatch/syswatch.sh`; after editing them, run
+  `~/.config/syswatch/syswatch.sh --install`. `syswatch --status` shows the
+  latest readings
 
 **On WSL** (Ubuntu or Debian)
 - apt packages from `packages/apt.txt`

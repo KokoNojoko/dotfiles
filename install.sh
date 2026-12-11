@@ -225,6 +225,15 @@ step_bottombar() {
     detail "LaunchAgent loaded"
 }
 
+step_syswatch() {
+    # Memory/swap/disk watcher, run by launchd every 5 minutes. Source is linked
+    # by dotstate (Personal-Mac/.config/syswatch). --install copies it to ~/.local/bin,
+    # because launchd jobs cannot read ~/Documents, and loads the launchd job.
+    mkdir -p "$HOME/.local/state/syswatch"
+    "$DOTFILES/Personal-Mac/.config/syswatch/syswatch.sh" --install
+    detail "checks every 5 min"
+}
+
 # ================================
 # Steps: WSL
 # ================================
@@ -765,6 +774,7 @@ main() {
     run_step "dotstate"                "downloading..."               step_dotstate
     if [[ "$IS_WSL" != true ]]; then
         run_step "Bottom bar"          "loading..."                   step_bottombar
+        run_step "System watch"        "loading..."                   step_syswatch
     fi
     run_step "Git"                     "configuring..."               step_git
     run_step "Default shell"           "switching..."                 step_default_shell

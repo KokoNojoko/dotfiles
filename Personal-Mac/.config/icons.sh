@@ -74,3 +74,4 @@ export ICON_SWAP=󰁯
 export ICON_RAM=󰍛
 export ICON_DISK=󰋊
 export ICON_CPU=󰘚
+export ICON_ALERT=󰀦

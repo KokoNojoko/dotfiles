@@ -16,3 +16,4 @@ lazyssh
 bat
 btop
 yazi
+terminal-notifier

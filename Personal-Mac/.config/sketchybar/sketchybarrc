@@ -163,5 +163,20 @@ sketchybar --add bracket status wifi volume battery \
 sketchybar --add item seperator.r5 right \
            --set seperator.r5 padding_left=4 padding_right=4 background.drawing=off icon.drawing=off label.drawing=off
 
+# === Right: System watch alert ===
+# Hidden until syswatch (~/.config/syswatch) raises an alert; shows the unread
+# count. Click to open the alert log and mark it read. Event-driven, no timer.
+sketchybar --add event syswatch_alert \
+           --add item syswatch right \
+           --set syswatch script="$PLUGIN_DIR/syswatch.sh" \
+                          drawing=off \
+                          icon=$ICON_ALERT \
+                          icon.color=$COLOR_RED \
+                          label.color=$COLOR_RED \
+                          background.color=$COLOR_BACKGROUND \
+                          background.border_color=$COLOR_RED \
+                          click_script="$HOME/.local/bin/syswatch --open" \
+           --subscribe syswatch syswatch_alert
+
 sketchybar --hotload true
 sketchybar --update
