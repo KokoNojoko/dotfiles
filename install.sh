@@ -78,11 +78,14 @@ install_packages() {
             # Neovim (latest via appimage or PPA)
             print_step "Installing Neovim..."
             if ! command -v nvim &> /dev/null; then
-                curl -LO https://github.com/neovim/neovim/releases/latest/download/nvim-linux64.tar.gz
-                sudo rm -rf /opt/nvim
-                sudo tar -C /opt -xzf nvim-linux64.tar.gz
-                sudo ln -sf /opt/nvim-linux64/bin/nvim /usr/local/bin/nvim
-                rm nvim-linux64.tar.gz
+                NVIM_ARCH="$(uname -m)"
+                [[ "$NVIM_ARCH" == "aarch64" ]] && NVIM_ARCH="arm64"
+                NVIM_PKG="nvim-linux-${NVIM_ARCH}"
+                curl -fLO "https://github.com/neovim/neovim/releases/latest/download/${NVIM_PKG}.tar.gz"
+                sudo rm -rf "/opt/${NVIM_PKG}"
+                sudo tar -C /opt -xzf "${NVIM_PKG}.tar.gz"
+                sudo ln -sf "/opt/${NVIM_PKG}/bin/nvim" /usr/local/bin/nvim
+                rm "${NVIM_PKG}.tar.gz"
             fi
             
             # Lazygit
@@ -265,54 +268,36 @@ install_nerd_font() {
 }
 
 # ================================
-# Symlink Dotfiles
+# dotstate (links the config files)
 # ================================
 
-link_dotfiles() {
-    print_step "Linking dotfiles..."
-    
-    # Zsh
-    ln -sf "$DOTFILES/shared/zsh/.zshrc" "$HOME/.zshrc"
-    print_success "Linked .zshrc"
+install_dotstate() {
+    print_step "Installing dotstate..."
 
-    # Powerlevel10k config
-    ln -sf "$DOTFILES/shared/p10k/.p10k.zsh" "$HOME/.p10k.zsh"
-    print_success "Linked .p10k.zsh"
-
-    # Tmux: ~/.tmux.conf must point to oh-my-tmux base; ~/.tmux.conf.local holds customizations
-    ln -sf "$HOME/.tmux/.tmux.conf" "$HOME/.tmux.conf"
-    ln -sf "$DOTFILES/shared/tmux/tmux.conf.local" "$HOME/.tmux.conf.local"
-    print_success "Linked .tmux.conf (oh-my-tmux base) and .tmux.conf.local"
-
-    # Neovim config
-    mkdir -p "$HOME/.config"
-    if [[ -d "$DOTFILES/shared/nvim" ]]; then
-        rm -rf "$HOME/.config/nvim"
-        ln -sf "$DOTFILES/shared/nvim" "$HOME/.config/nvim"
-        print_success "Linked nvim config"
+    if command -v dotstate &> /dev/null || [[ -x "$HOME/.local/bin/dotstate" ]]; then
+        print_success "dotstate already installed"
     else
-        print_warning "No nvim config in dotfiles - skipping"
+        # The tracked .zshrc already puts ~/.local/bin on PATH, so keep the
+        # installer from appending to shell config files.
+        curl -fsSL https://dotstate.serkan.dev/install.sh | bash -s -- --no-modify-path
+        print_success "dotstate installed to ~/.local/bin"
     fi
+}
 
-    # macOS-only configs
+# ================================
+# Links dotstate doesn't manage
+# ================================
+# The configs themselves (zsh, p10k, nvim, tmux.conf.local, and on the Mac
+# gitconfig, sketchybar, bottombar, aerospace, ghostty) are linked by
+# dotstate from common/ and the profile folders once a profile is picked.
+
+link_extras() {
+    # ~/.tmux.conf must point to the oh-my-tmux base; dotstate links ~/.tmux.conf.local
+    ln -sf "$HOME/.tmux/.tmux.conf" "$HOME/.tmux.conf"
+    print_success "Linked .tmux.conf (oh-my-tmux base)"
+
+    # macOS-only
     if [[ "$OS" == "Darwin" ]]; then
-        # Ghostty
-        GHOSTTY_DIR="$HOME/Library/Application Support/com.mitchellh.ghostty"
-        mkdir -p "$GHOSTTY_DIR"
-        ln -sf "$DOTFILES/macos/ghostty/config" "$GHOSTTY_DIR/config"
-        print_success "Linked Ghostty config"
-
-        # Shared theme files
-        mkdir -p "$HOME/.config"
-        ln -sf "$DOTFILES/macos/colors.sh" "$HOME/.config/colors.sh"
-        ln -sf "$DOTFILES/macos/icons.sh" "$HOME/.config/icons.sh"
-        print_success "Linked theme files (colors.sh, icons.sh)"
-
-        # Sketchybar (top bar)
-        rm -rf "$HOME/.config/sketchybar"
-        ln -sf "$DOTFILES/macos/sketchybar" "$HOME/.config/sketchybar"
-        print_success "Linked Sketchybar config"
-
         # Bottombar (bottom bar — second sketchybar instance)
         # The config itself is synced by dotstate (Personal-Mac/.config/bottombar
         # -> ~/.config/bottombar symlink); launchd reads it fine through the link.
@@ -332,11 +317,6 @@ link_dotfiles() {
         launchctl unload "$PLIST_DST" 2>/dev/null
         launchctl load "$PLIST_DST"
         print_success "Loaded Bottombar LaunchAgent"
-
-        # Aerospace
-        mkdir -p "$HOME/.config/aerospace"
-        ln -sf "$DOTFILES/macos/aerospace/aerospace.toml" "$HOME/.config/aerospace/aerospace.toml"
-        print_success "Linked Aerospace config"
     fi
 }
 
@@ -359,9 +339,7 @@ configure_git() {
         
         print_warning "Remember to set up SSH keys or access tokens for GitLab"
     else
-        # Personal machine - link the dotfiles gitconfig
-        ln -sf "$DOTFILES/shared/git/.gitconfig" "$HOME/.gitconfig"
-        print_success "Linked .gitconfig"
+        print_success "Personal .gitconfig is linked by dotstate (Personal-Mac profile)"
     fi
     
     # Common git settings
@@ -399,18 +377,20 @@ main() {
     install_tpm
     install_catppuccin_tmux
     install_nerd_font
-    link_dotfiles
+    install_dotstate
+    link_extras
     configure_git
     set_default_shell
-    
+
     echo ""
     echo "================================"
     echo -e "${GREEN}✅ Dotfiles installed successfully!${NC}"
     echo "================================"
     echo ""
     echo "Next steps:"
-    echo "  1. Restart your terminal"
-    echo "  2. Run 'p10k configure' if you want to customize the prompt"
+    echo "  1. Run '~/.local/bin/dotstate', choose Local mode with the repo at"
+    echo "     $DOTFILES, and pick this machine's profile"
+    echo "  2. Restart your terminal"
     echo "  3. Start tmux — plugins install automatically on first launch"
     
     if [[ "$IS_WSL" == true ]]; then
