@@ -54,7 +54,8 @@ other machines. Which files belong to which profile is listed in
   (notification + red bar icon) when a limit is crossed. Limits are at the top
   of `Personal-Mac/.config/syswatch/syswatch.sh`; after editing them, run
   `~/.config/syswatch/syswatch.sh --install`. `syswatch --status` shows the
-  latest readings
+  latest readings. In Claude Code, `/sysdiag` (the skill in
+  `Personal-Mac/.claude/skills/sysdiag`) explains an alert from that history
 
 **On WSL** (Ubuntu or Debian)
 - apt packages from `packages/apt.txt`

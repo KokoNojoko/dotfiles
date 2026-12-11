@@ -66,7 +66,8 @@ refresh_bar() {
 notify() {
     local key=$1 msg=$2
     if [[ -x $NOTIFIER ]]; then
-        "$NOTIFIER" -title "System watch" -message "$msg" -sound default \
+        "$NOTIFIER" -title "System watch" -subtitle "Run /sysdiag in Claude for details" \
+            -message "$msg" -sound default \
             -group "syswatch-$key" -execute "/bin/bash '$SELF' --open" >/dev/null 2>&1 && return
     fi
     # Fallback if terminal-notifier is missing or fails.
