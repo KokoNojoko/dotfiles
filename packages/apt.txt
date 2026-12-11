@@ -8,3 +8,4 @@ fd-find
 unzip
 fontconfig
 git-delta
+bat

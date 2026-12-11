@@ -13,3 +13,4 @@ sketchybar
 git-delta
 lazysql
 lazyssh
+bat

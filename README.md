@@ -45,7 +45,7 @@ other machines. Which files belong to which profile is listed in
 ## What the installer does
 
 **On macOS** (Homebrew)
-- CLI tools from `packages/brew.txt`: Neovim, tmux, fzf, ripgrep, fd, delta,
+- CLI tools from `packages/brew.txt`: Neovim, tmux, fzf, ripgrep, fd, bat, delta,
   lazygit, lazydocker, lazysql, lazyssh, fastfetch, sketchybar
 - Apps from `packages/brew-cask.txt`: Ghostty
 - The bottom bar, a second sketchybar instance started at login

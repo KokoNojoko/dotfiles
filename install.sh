@@ -634,7 +634,7 @@ main() {
     echo
     say "Here's what this will do:"
     if [[ "$IS_WSL" == true ]]; then
-        item "Install zsh, tmux, fzf, ripgrep, fd and delta with apt"
+        item "Install zsh, tmux, fzf, ripgrep, fd, bat and delta with apt"
         item "Install Neovim, lazygit, lazydocker, lazysql, lazyssh and fastfetch"
         local app_names=() app_id app_name
         while IFS=$'\t' read -r app_id app_name; do app_names+=("$app_name"); done < <(winget_apps)
