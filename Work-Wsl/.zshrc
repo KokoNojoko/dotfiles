@@ -30,7 +30,7 @@ esac
 # Common Aliases
 # ================================
 alias zshconfig="nvim ~/.zshrc"
-alias tmuxconfig="nvim ~/.config/tmux/tmux.conf.local"
+alias tmuxconfig="nvim ~/.tmux.conf.local"
 alias zshreload="source ~/.zshrc"
 alias ohmyzsh="nvim ~/.oh-my-zsh"
 alias nvimconfig="nvim ~/.config/nvim"
@@ -120,4 +120,3 @@ if command -v tmux &> /dev/null && [ -z "$TMUX" ]; then
   tmux new-session || echo "tmux failed, continuing in shell"
 fi
 export PATH="$HOME/.nvm/versions/node/v24.11.1/bin:$PATH"
-alias fixnet='sudo bash /usr/local/bin/wsl-fix-network.sh && cat /tmp/wsl-network.log'
