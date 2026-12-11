@@ -10,3 +10,4 @@ fontconfig
 git-delta
 bat
 btop
+dotnet-sdk-10.0

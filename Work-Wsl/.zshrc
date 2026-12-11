@@ -71,12 +71,16 @@ if [[ "$OS_TYPE" == "wsl" ]]; then
     # Open current directory in Windows Explorer
     alias winopen='explorer.exe $(wslpath -w .)'
 
-    # .NET (Linux path) — user-local install takes priority: company-suite's global.json
-    # pins 8.0.424, which Ubuntu's apt feed cannot provide (its dotnet-sdk-8.0 package tops
-    # out at 8.0.127, a different feature band). Installed via dotnet-install.sh into
-    # ~/.dotnet. /usr/lib/dotnet (apt-managed, has 10.0.108) stays on PATH after it.
-    export DOTNET_ROOT="$HOME/.dotnet"
-    export PATH="$HOME/.dotnet:$HOME/.dotnet/tools:/usr/lib/dotnet:$PATH"
+    # .NET: Ubuntu's SDK is in /usr/lib/dotnet. An SDK Ubuntu doesn't have
+    # (one a project pins, say) goes in ~/.dotnet via dotnet-install.sh, and
+    # then comes first, with /usr/lib/dotnet still on PATH after it.
+    if [[ -x "$HOME/.dotnet/dotnet" ]]; then
+        export DOTNET_ROOT="$HOME/.dotnet"
+        export PATH="$HOME/.dotnet:$HOME/.dotnet/tools:/usr/lib/dotnet:$PATH"
+    else
+        export DOTNET_ROOT="/usr/lib/dotnet"
+        export PATH="/usr/lib/dotnet:$HOME/.dotnet/tools:$PATH"
+    fi
 
     # Fix interop for some WSL setups
     export WSL_INTEROP_PATH="/run/WSL"
@@ -102,6 +106,14 @@ export PATH="$HOME/.local/bin:$PATH"
 [[ -d "/opt/nvim-linux64/bin" ]] && export PATH="/opt/nvim-linux64/bin:$PATH"
 
 # ================================
+# Node (nvm)
+# ================================
+# Loads nvm, which puts its default Node on PATH. Only where nvm lives in
+# ~/.nvm (WSL; install.sh sets it up). The Mac's Node comes from elsewhere.
+export NVM_DIR="$HOME/.nvm"
+[[ -s "$NVM_DIR/nvm.sh" ]] && source "$NVM_DIR/nvm.sh"
+
+# ================================
 # Powerlevel10k
 # ================================
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
@@ -119,4 +131,3 @@ fi
 if command -v tmux &> /dev/null && [ -z "$TMUX" ]; then
   tmux new-session || echo "tmux failed, continuing in shell"
 fi
-export PATH="$HOME/.nvm/versions/node/v24.11.1/bin:$PATH"

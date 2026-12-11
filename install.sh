@@ -296,6 +296,25 @@ step_yazi() {
     detail "$tag"
 }
 
+step_node() {
+    # nvm in ~/.nvm, then the current Node 24 LTS as its default. PROFILE=/dev/null
+    # stops nvm's installer from editing .zshrc, which already loads nvm (and
+    # is a dotstate link into this repo).
+    local tag
+    if [[ ! -s "$HOME/.nvm/nvm.sh" ]]; then
+        tag=$(latest_tag nvm-sh/nvm)
+        curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/$tag/install.sh" | PROFILE=/dev/null bash
+    fi
+    # nvm doesn't cope with set -e, so it runs in its own bash
+    bash -c '
+        source "$HOME/.nvm/nvm.sh"
+        if [[ "$(nvm version 24)" == "N/A" ]]; then
+            nvm install 24 && nvm alias default 24
+        fi
+    '
+    detail "Node $(bash -c 'source "$HOME/.nvm/nvm.sh" && nvm version 24')"
+}
+
 step_lazydocker() {
     if command -v lazydocker &> /dev/null || [[ -x "$HOME/.local/bin/lazydocker" ]]; then
         detail "already installed"; return
@@ -650,8 +669,9 @@ main() {
     echo
     say "Here's what this will do:"
     if [[ "$IS_WSL" == true ]]; then
-        item "Install zsh, tmux, fzf, ripgrep, fd, bat, delta and btop with apt"
+        item "Install zsh, tmux, fzf, ripgrep, fd, bat, delta, btop and .NET 10 with apt"
         item "Install Neovim, lazygit, lazydocker, lazysql, lazyssh, yazi and fastfetch"
+        item "Install Node 24 with nvm"
         local app_names=() app_id app_name
         while IFS=$'\t' read -r app_id app_name; do app_names+=("$app_name"); done < <(winget_apps)
         item "Install Windows apps with winget:"
@@ -721,6 +741,7 @@ main() {
         run_step "Lazysql"             "downloading..."               step_lazysql
         run_step "Lazyssh"             "downloading..."               step_lazyssh
         run_step "Yazi"                "downloading..."               step_yazi
+        run_step "Node"                "installing nvm and Node..."   step_node
         run_step "Fastfetch"           "installing..."                step_fastfetch
         run_step "Fastfetch config"    "writing..."                   step_fastfetch_config
         run_step "win32yank"           "downloading..."               step_win32yank

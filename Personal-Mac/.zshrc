@@ -99,6 +99,14 @@ export PATH="$HOME/.local/bin:$PATH"
 [[ -d "/opt/nvim-linux64/bin" ]] && export PATH="/opt/nvim-linux64/bin:$PATH"
 
 # ================================
+# Node (nvm)
+# ================================
+# Loads nvm, which puts its default Node on PATH. Only where nvm lives in
+# ~/.nvm (WSL; install.sh sets it up). The Mac's Node comes from elsewhere.
+export NVM_DIR="$HOME/.nvm"
+[[ -s "$NVM_DIR/nvm.sh" ]] && source "$NVM_DIR/nvm.sh"
+
+# ================================
 # Powerlevel10k
 # ================================
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
@@ -116,4 +124,3 @@ fi
 if command -v tmux &> /dev/null && [ -z "$TMUX" ]; then
   tmux new-session || echo "tmux failed, continuing in shell"
 fi
-export PATH="$HOME/.nvm/versions/node/v24.11.1/bin:$PATH"

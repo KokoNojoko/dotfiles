@@ -54,6 +54,8 @@ other machines. Which files belong to which profile is listed in
 **On WSL** (Ubuntu or Debian)
 - apt packages from `packages/apt.txt`
 - Latest Neovim, lazygit, lazydocker, lazysql, lazyssh, yazi and fastfetch
+- .NET 10 from Ubuntu (Neovim's C# tools run on it)
+- nvm with Node 24 (`.zshrc` loads nvm, so `nvm install` other versions freely)
 - win32yank, for clipboard sharing with Windows
 - Windows apps from `packages/winget.txt` (GlazeWM, Zebar, Flow Launcher,
   Teams, Claude, Obsidian)
