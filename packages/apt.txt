@@ -9,3 +9,4 @@ unzip
 fontconfig
 git-delta
 bat
+btop

@@ -45,14 +45,15 @@ other machines. Which files belong to which profile is listed in
 ## What the installer does
 
 **On macOS** (Homebrew)
-- CLI tools from `packages/brew.txt`: Neovim, tmux, fzf, ripgrep, fd, bat, delta,
-  lazygit, lazydocker, lazysql, lazyssh, fastfetch, sketchybar
+- CLI tools from `packages/brew.txt`: Neovim, tmux, fzf, ripgrep, fd, bat,
+  delta, btop, yazi, lazygit, lazydocker, lazysql, lazyssh, fastfetch,
+  sketchybar
 - Apps from `packages/brew-cask.txt`: Ghostty
 - The bottom bar, a second sketchybar instance started at login
 
 **On WSL** (Ubuntu or Debian)
 - apt packages from `packages/apt.txt`
-- Latest Neovim, lazygit, lazydocker, lazysql, lazyssh and fastfetch
+- Latest Neovim, lazygit, lazydocker, lazysql, lazyssh, yazi and fastfetch
 - win32yank, for clipboard sharing with Windows
 - Windows apps from `packages/winget.txt` (GlazeWM, Zebar, Flow Launcher,
   Teams, Claude, Obsidian)

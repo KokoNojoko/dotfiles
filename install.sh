@@ -280,6 +280,22 @@ step_lazygit() { github_release jesseduffield/lazygit lazygit 'lazygit_{version}
 step_lazysql() { github_release jorgerojas26/lazysql lazysql 'lazysql_Linux_{arch}.tar.gz'; }
 step_lazyssh() { github_release Adembc/lazyssh     lazyssh 'lazyssh_Linux_{arch}.tar.gz'; }
 
+step_yazi() {
+    # Not in Ubuntu's archive; the project publishes a .deb on GitHub. Its
+    # recommended extras (ffmpeg, ImageMagick...) are only for previews and
+    # weigh hundreds of MB, so they're skipped.
+    local tag tmp file
+    if command -v yazi &> /dev/null; then detail "already installed"; return; fi
+    tag=$(latest_tag sxyazi/yazi)
+    file="yazi-$(uname -m)-unknown-linux-gnu.deb"
+    tmp=$(mktemp -d)
+    chmod 755 "$tmp"    # apt reads local .debs as its own _apt user
+    curl -fsSLo "$tmp/$file" "https://github.com/sxyazi/yazi/releases/download/$tag/$file"
+    apt_install --no-install-recommends "$tmp/$file"
+    rm -rf "$tmp"
+    detail "$tag"
+}
+
 step_lazydocker() {
     if command -v lazydocker &> /dev/null || [[ -x "$HOME/.local/bin/lazydocker" ]]; then
         detail "already installed"; return
@@ -634,15 +650,15 @@ main() {
     echo
     say "Here's what this will do:"
     if [[ "$IS_WSL" == true ]]; then
-        item "Install zsh, tmux, fzf, ripgrep, fd, bat and delta with apt"
-        item "Install Neovim, lazygit, lazydocker, lazysql, lazyssh and fastfetch"
+        item "Install zsh, tmux, fzf, ripgrep, fd, bat, delta and btop with apt"
+        item "Install Neovim, lazygit, lazydocker, lazysql, lazyssh, yazi and fastfetch"
         local app_names=() app_id app_name
         while IFS=$'\t' read -r app_id app_name; do app_names+=("$app_name"); done < <(winget_apps)
         item "Install Windows apps with winget:"
         printf '%s       %s%s%s\n' "$P" "$SUBTEXT0" "$(joined "${app_names[@]}")" "$R"
     else
         item "Install Homebrew, Neovim, tmux, sketchybar and other CLI tools"
-        item "Install lazygit, lazydocker, lazysql, lazyssh and fastfetch"
+        item "Install lazygit, lazydocker, lazysql, lazyssh, btop, yazi and fastfetch"
         item "Install Ghostty"
     fi
     item "Install Oh-My-Zsh, Powerlevel10k, oh-my-tmux and their plugins"
@@ -704,6 +720,7 @@ main() {
         run_step "Lazydocker"          "downloading..."               step_lazydocker
         run_step "Lazysql"             "downloading..."               step_lazysql
         run_step "Lazyssh"             "downloading..."               step_lazyssh
+        run_step "Yazi"                "downloading..."               step_yazi
         run_step "Fastfetch"           "installing..."                step_fastfetch
         run_step "Fastfetch config"    "writing..."                   step_fastfetch_config
         run_step "win32yank"           "downloading..."               step_win32yank
