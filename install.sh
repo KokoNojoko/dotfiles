@@ -344,6 +344,31 @@ step_windows_apps() {
     fi
 }
 
+win_ps() {  # run a PowerShell command on the Windows side, print its output
+    powershell.exe -NoProfile -NonInteractive -Command "$1" < /dev/null | tr -d '\r'
+}
+
+step_hyper_key() {
+    # Caps Lock → Hyper with AutoHotkey (windows/hyper.ahk), like Karabiner
+    # on the Mac. The script is copied (Windows can't start it from the WSL
+    # disk at login) into the Startup folder, then started now.
+    local startup script
+    startup=$(wslpath -u "$(win_ps "[Environment]::GetFolderPath('Startup')")")
+    script="$startup/hyper.ahk"
+    cp "$DOTFILES/windows/hyper.ahk" "$script"
+
+    # Stop Ctrl+Shift+Alt+Win on its own from opening the Microsoft 365 app.
+    # Per-user setting; undo with: reg.exe delete 'HKCU\Software\Classes\ms-officeapp\Shell' /f
+    reg.exe add 'HKCU\Software\Classes\ms-officeapp\Shell\Open\Command' /t REG_SZ /d rundll32 /f < /dev/null
+
+    if [[ -z "$(win_ps "(Get-ItemProperty 'Registry::HKEY_CLASSES_ROOT\\.ahk' -ErrorAction SilentlyContinue).'(default)'")" ]]; then
+        warning "AutoHotkey isn't installed; script is in Startup for after it is"
+        return
+    fi
+    win_ps "Start-Process -FilePath '$(wslpath -w "$script")'"
+    detail "Caps Lock is Hyper; starts at login"
+}
+
 step_nerd_font() {
     local dir="$HOME/.local/share/fonts" style
     if [[ -f "$dir/MesloLGS NF Regular.ttf" ]]; then detail "already installed"; return; fi
@@ -482,7 +507,10 @@ main() {
         item "Install Ghostty"
     fi
     item "Install Oh-My-Zsh, Powerlevel10k, oh-my-tmux and its plugins"
-    if [[ "$IS_WSL" == true ]]; then item "Install the MesloLGS Nerd Font"; fi
+    if [[ "$IS_WSL" == true ]]; then
+        item "Make Caps Lock a Hyper key with AutoHotkey, like Karabiner on the Mac"
+        item "Install the MesloLGS Nerd Font"
+    fi
     item "Install dotstate, which links your configs from this repo"
     if [[ "$IS_WSL" != true ]]; then item "Set up the bottom bar"; fi
     item "Set up git and make zsh your default shell"
@@ -538,6 +566,7 @@ main() {
         run_step "Fastfetch"           "installing..."                step_fastfetch
         run_step "win32yank"           "downloading..."               step_win32yank
         run_step "Windows apps"        "approve any Windows pop-ups"  step_windows_apps
+        run_step "Hyper key"           "setting up..."                step_hyper_key
     else
         run_step "Homebrew"            "installing..."                step_homebrew
         if [[ -x /opt/homebrew/bin/brew ]]; then eval "$(/opt/homebrew/bin/brew shellenv)"; fi
