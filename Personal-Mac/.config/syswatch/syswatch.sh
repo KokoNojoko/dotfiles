@@ -11,6 +11,7 @@
 #   syswatch --test      send a test alert through every channel
 #   syswatch --open      open the alert log and mark alerts as read
 #   syswatch --clear     mark alerts as read without opening the log
+#   syswatch --session-start   Claude Code SessionStart hook: report unread alerts
 #   syswatch.sh --install  (run from the dotfiles copy) apply your edits
 #
 # Why a copy in ~/.local/bin: macOS privacy protection (TCC) blocks launchd jobs
@@ -131,6 +132,18 @@ case ${1:-} in
         : > "$UNREAD"
         refresh_bar
         exit 0 ;;
+    --session-start)
+        # Prints nothing when there are no unread alerts, so the hook stays silent.
+        [[ -s $UNREAD ]] || exit 0
+        count=$(grep -c . "$UNREAD")
+        /usr/bin/jq -n --arg n "$count" --arg alerts "$(cat "$UNREAD")" '{
+            systemMessage: "⚠️ syswatch: \($n) unread system alert(s). Run /sysdiag for details.",
+            hookSpecificOutput: {
+                hookEventName: "SessionStart",
+                additionalContext: "syswatch (the memory/swap/disk watcher) has \($n) unread alert(s):\n\($alerts)\nMention this in one line at the start of your first reply and offer /sysdiag. Do not run it unless the user asks."
+            }
+        }'
+        exit 0 ;;
     --status)
         echo "Latest readings (swap in MB; pressure 1 = normal, 2 = warning, 4 = critical):"
         [[ -s $METRICS ]] && { head -1 "$METRICS"; tail -n 6 "$METRICS" | grep -v '^epoch'; } | column -t -s,
@@ -140,7 +153,7 @@ case ${1:-} in
         exit 0 ;;
     "") ;;
     *)
-        sed -n '9,14p' "$0"
+        sed -n '9,15p' "$0"
         exit 1 ;;
 esac
 

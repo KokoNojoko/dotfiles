@@ -56,6 +56,10 @@ other machines. Which files belong to which profile is listed in
   `~/.config/syswatch/syswatch.sh --install`. `syswatch --status` shows the
   latest readings. In Claude Code, `/sysdiag` (the skill in
   `Personal-Mac/.claude/skills/sysdiag`) explains an alert from that history
+- Claude Code hooks (`Personal-Mac/.claude/hooks`, merged into
+  `~/.claude/settings.json`): unread syswatch alerts show up when a session
+  starts, and Ghostty sends a notification when Claude finishes, fails or
+  needs you (skipped while Ghostty is the front app)
 
 **On WSL** (Ubuntu or Debian)
 - apt packages from `packages/apt.txt`

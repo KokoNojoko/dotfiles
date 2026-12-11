@@ -234,6 +234,23 @@ step_syswatch() {
     detail "checks every 5 min"
 }
 
+step_claude_hooks() {
+    # Claude Code hooks: syswatch alerts at session start, and a Ghostty
+    # notification when Claude finishes or needs you. The scripts are linked by
+    # dotstate; this merges the hook entries into ~/.claude/settings.json and
+    # keeps every other setting.
+    local settings="$HOME/.claude/settings.json"
+    mkdir -p "$HOME/.claude"
+    [[ -f $settings ]] || echo '{}' > "$settings"
+    jq '
+      def notify: [{hooks: [{type: "command", command: "$HOME/.claude/hooks/notify.sh", async: true, timeout: 10}]}];
+      .hooks = (.hooks // {}) + {
+        SessionStart: [{matcher: "startup|resume", hooks: [{type: "command", command: "$HOME/.local/bin/syswatch --session-start", timeout: 5}]}],
+        Stop: notify, StopFailure: notify, Notification: notify
+      }' "$settings" > "$settings.new" && mv "$settings.new" "$settings"
+    detail "SessionStart, Stop, StopFailure, Notification"
+}
+
 # ================================
 # Steps: WSL
 # ================================
@@ -775,6 +792,7 @@ main() {
     if [[ "$IS_WSL" != true ]]; then
         run_step "Bottom bar"          "loading..."                   step_bottombar
         run_step "System watch"        "loading..."                   step_syswatch
+        run_step "Claude hooks"        "merging..."                   step_claude_hooks
     fi
     run_step "Git"                     "configuring..."               step_git
     run_step "Default shell"           "switching..."                 step_default_shell
