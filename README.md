@@ -60,9 +60,13 @@ other machines. Which files belong to which profile is listed in
   sign out and back in once)
 - Windows Terminal set to MesloLGS NF and Catppuccin Mocha. The old
   settings are kept as `settings.json.bak-dotfiles`
+- A fastfetch config that hides WSL's small read-only system disks, if you
+  don't have one yet
 
 **On both**
 - Oh-My-Zsh, Powerlevel10k, oh-my-tmux, TPM and the Catppuccin tmux theme
+- The zsh plugins `.zshrc` uses: zsh-autosuggestions,
+  zsh-syntax-highlighting, you-should-use and zsh-bat
 - dotstate
 - Git: keeps an existing name and email, otherwise asks for them
 - zsh as the default shell

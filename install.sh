@@ -294,6 +294,29 @@ step_fastfetch() {
     if ! apt_install fastfetch; then warning "install failed (optional, skipped)"; fi
 }
 
+step_fastfetch_config() {
+    # WSL mounts small read-only system disks (kernel modules, WSLg) that
+    # fastfetch lists as 100% full. This is fastfetch's default module list
+    # with read-only disks hidden. WSL only: on macOS the main disk is
+    # read-only. An existing config is left alone.
+    local file="$HOME/.config/fastfetch/config.jsonc"
+    if [[ -e "$file" ]]; then detail "you already have one; left alone"; return; fi
+    mkdir -p "${file%/*}"
+    cat > "$file" <<'EOF'
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/master/doc/json_schema.json",
+  "modules": [
+    "title", "separator", "os", "host", "kernel", "uptime", "packages",
+    "shell", "display", "de", "wm", "wmtheme", "theme", "icons", "font",
+    "cursor", "terminal", "terminalfont", "cpu", "gpu", "memory", "swap",
+    { "type": "disk", "showReadOnly": false },
+    "localip", "battery", "poweradapter", "locale", "break", "colors"
+  ]
+}
+EOF
+    detail "hides WSL's read-only system disks"
+}
+
 step_win32yank() {
     # Clipboard bridge so Neovim can copy and paste with Windows
     if command -v win32yank.exe &> /dev/null; then detail "already installed"; return; fi
@@ -489,6 +512,23 @@ step_oh_my_zsh() {
     sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
 }
 
+step_zsh_plugins() {
+    # The plugins in .zshrc's plugins=() that don't come with Oh-My-Zsh
+    local dir="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins" entry name added=()
+    for entry in \
+        "zsh-autosuggestions     https://github.com/zsh-users/zsh-autosuggestions.git" \
+        "zsh-syntax-highlighting https://github.com/zsh-users/zsh-syntax-highlighting.git" \
+        "you-should-use          https://github.com/MichaelAquilina/zsh-you-should-use.git" \
+        "zsh-bat                 https://github.com/fdellwing/zsh-bat.git"; do
+        set -- $entry
+        name=$1
+        if [[ -d "$dir/$name" ]]; then continue; fi
+        git clone --depth=1 "$2" "$dir/$name"
+        added+=("$name")
+    done
+    if (( ${#added[@]} )); then detail "$(joined "${added[@]}")"; else detail "already installed"; fi
+}
+
 step_powerlevel10k() {
     local dir="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/themes/powerlevel10k"
     if [[ -d "$dir" ]]; then detail "already installed"; return; fi
@@ -605,10 +645,11 @@ main() {
         item "Install lazygit, lazydocker, lazysql, lazyssh and fastfetch"
         item "Install Ghostty"
     fi
-    item "Install Oh-My-Zsh, Powerlevel10k, oh-my-tmux and its plugins"
+    item "Install Oh-My-Zsh, Powerlevel10k, oh-my-tmux and their plugins"
     if [[ "$IS_WSL" == true ]]; then
         item "Install the MesloLGS Nerd Font in WSL and Windows"
         item "Set Windows Terminal to MesloLGS NF and Catppuccin Mocha"
+        item "Hide WSL's read-only system disks in fastfetch"
     fi
     item "Install dotstate, which links your configs from this repo"
     if [[ "$IS_WSL" != true ]]; then item "Set up the bottom bar"; fi
@@ -664,6 +705,7 @@ main() {
         run_step "Lazysql"             "downloading..."               step_lazysql
         run_step "Lazyssh"             "downloading..."               step_lazyssh
         run_step "Fastfetch"           "installing..."                step_fastfetch
+        run_step "Fastfetch config"    "writing..."                   step_fastfetch_config
         run_step "win32yank"           "downloading..."               step_win32yank
         run_step "Windows apps"        "approve any Windows pop-ups"  step_windows_apps
     else
@@ -673,6 +715,7 @@ main() {
         run_step "Brew apps"           "installing..."                step_brew_apps
     fi
     run_step "Oh-My-Zsh"               "installing..."                step_oh_my_zsh
+    run_step "Zsh plugins"             "cloning..."                   step_zsh_plugins
     run_step "Powerlevel10k"           "cloning..."                   step_powerlevel10k
     run_step "oh-my-tmux"              "cloning..."                   step_oh_my_tmux
     run_step "tmux plugins"            "cloning..."                   step_tmux_plugins
