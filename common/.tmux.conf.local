@@ -241,7 +241,7 @@ bind-key d detach
 # Dotfiles menu
 bind-key M display-menu -T "#[align=centre]Dotfiles" -x C -y C \
   ".zshrc"       z  "display-popup -E 'nvim ~/.zshrc'" \
-  "tmux.conf"    t  "display-popup -E 'nvim ~/.config/tmux/tmux.conf.local'" \
+  "tmux.conf"    t  "display-popup -E 'nvim ~/.tmux.conf.local'" \
   "Exit"         q  ""
 
 # Popups

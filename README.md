@@ -1,157 +1,112 @@
-# Dotfiles
+# Koko's Dotfiles
 
-Cross-platform terminal setup for **macOS**, **Linux**, and **WSL**. Includes Zsh, Tmux, Powerlevel10k, Neovim, and related configurations for a minimal, fast, and productive terminal workflow.
-
----
-
-## Features
-
-### Shell (Zsh)
-- **Oh-My-Zsh** with Powerlevel10k theme
-- OS detection (macOS/Linux/WSL) with platform-specific config
-- **Fastfetch** system info on shell start (tmux sessions only)
-- Auto-start **tmux** session
-- WSL-specific: Windows integration aliases (`explorer`, `clip`, `winopen`)
-
-### Tmux
-- **oh-my-tmux** framework with Catppuccin Mocha theme
-- Prefix remapped to `Ctrl+Z`
-- **Popup windows** for LazyGit, LazyDocker, LazySQL
-- **Vi-style keybindings** for pane navigation
-- Mouse support with clipboard integration (WSL: clip.exe, macOS: pbcopy)
-- vim-tmux-navigator for seamless Neovim/tmux pane switching
-
-### Git
-- `.gitconfig` with sensible defaults
-- Work machine support (prompts for identity during install)
-
-### Terminal
-- **Ghostty** config (macOS)
-- **Sketchybar** status bar (macOS) - spaces, music, battery, CPU, clock
-- Windows Terminal compatible (WSL)
-
-### Neovim
-- **LazyVim** with Catppuccin Mocha colorscheme
-- **roslyn.nvim** for C# / .NET LSP
-- **conform.nvim** with csharpier formatter
-- **Harpoon 2** for fast file navigation
-- OS-aware DOTNET_ROOT (macOS/Linux/WSL)
+My terminal setup for **macOS** and **WSL**: Zsh, Powerlevel10k, tmux and
+Neovim, all themed with Catppuccin Mocha. The configs are managed with
+[dotstate](https://dotstate.serkan.dev) profiles, one per machine.
 
 ---
 
 ## Quick Start
 
-### Clone the repository
-
 ```bash
-git clone git@github.com:your-username/dotfiles.git ~/Documents/dotfiles
+git clone https://github.com/KokoNojoko/dotfiles.git ~/Documents/dotfiles
 cd ~/Documents/dotfiles
-```
-
-### Run the installer
-
-```bash
-chmod +x install.sh
 ./install.sh
 ```
 
-The installer will:
-1. Detect your OS (macOS/Linux/WSL)
-2. Ask if this is a work machine (for git identity)
-3. Install packages (brew/apt)
-4. Install Oh-My-Zsh + Powerlevel10k
-5. Install oh-my-tmux + TPM plugins
-6. Install Nerd Fonts (Linux/WSL)
-7. Create symlinks to your home directory
-8. Set Zsh as default shell
+The installer shows what it will install and asks before doing anything.
+Then:
+
+1. Run `~/.local/bin/dotstate`, choose **Local mode**, point it at
+   `~/Documents/dotfiles` and pick this machine's profile
+2. Restart your terminal
+3. Open tmux; its plugins install on first run
+
+Full install output goes to `~/.dotfiles-install.log`.
 
 ---
 
-## WSL Setup
+## Profiles
 
-### Prerequisites
-1. **Windows Terminal** (recommended)
-2. **Ubuntu** from Microsoft Store
-3. Run the installer inside WSL
+| Folder          | Used by                  | Holds                                                    |
+|-----------------|--------------------------|----------------------------------------------------------|
+| `Personal-Mac/` | My Mac                   | zsh, p10k, git, Neovim, Ghostty, sketchybar, bottombar, AeroSpace |
+| `Work-Wsl/`     | My work laptop (WSL)     | zsh (with .NET and WSL bits), p10k, Neovim               |
+| `common/`       | Every profile            | oh-my-tmux config (`.tmux.conf.local`)                   |
 
-### After Installation
-1. **Install MesloLGS NF font in Windows**:
-   - Download from [Powerlevel10k fonts](https://github.com/romkatv/powerlevel10k#fonts)
-   - Install all 4 TTF files in Windows
-   
-2. **Configure Windows Terminal**:
-   - Settings → Profiles → Ubuntu → Appearance
-   - Set font to "MesloLGS NF"
-   - Optional: Enable acrylic/transparency
-
-3. **Restart your terminal**
-
-### WSL-Specific Aliases
-| Alias | Description |
-|-------|-------------|
-| `explorer` | Open Windows Explorer |
-| `winopen` | Open current directory in Explorer |
-| `clip` | Copy to Windows clipboard |
-| `cdwin` | Navigate to Windows home folder |
+dotstate links each file into your home folder (for example
+`~/.zshrc → ~/Documents/dotfiles/Personal-Mac/.zshrc`), so editing the file
+in your home folder edits the repo. Commit and push, then `git pull` on the
+other machines. Which files belong to which profile is listed in
+`.dotstate-profiles.toml`.
 
 ---
 
-## Post-Installation
+## What the installer does
 
-### First tmux run
-```bash
-# Inside tmux, install plugins:
-Ctrl+z I   # Capital I
-```
+**On macOS** (Homebrew)
+- CLI tools from `packages/brew.txt`: Neovim, tmux, fzf, ripgrep, fd, delta,
+  lazygit, lazydocker, lazysql, lazyssh, fastfetch, sketchybar
+- Apps from `packages/brew-cask.txt`: Ghostty
+- The bottom bar, a second sketchybar instance started at login
 
-### Customize prompt
-```bash
-p10k configure
-```
+**On WSL** (Ubuntu or Debian)
+- apt packages from `packages/apt.txt`
+- Latest Neovim, lazygit, lazydocker, lazysql, lazyssh and fastfetch
+- win32yank, for clipboard sharing with Windows
+- Windows apps from `packages/winget.txt` (GlazeWM, Zebar, Flow Launcher,
+  Teams, Claude, Obsidian)
+- The MesloLGS NF font, in WSL and for your Windows user (no admin needed;
+  sign out and back in once)
+- Windows Terminal set to MesloLGS NF and Catppuccin Mocha. The old
+  settings are kept as `settings.json.bak-dotfiles`
 
-### Editing dotfiles
-Files are symlinked from `~/Documents/dotfiles` - edit there and changes apply immediately.
+**On both**
+- Oh-My-Zsh, Powerlevel10k, oh-my-tmux, TPM and the Catppuccin tmux theme
+- dotstate
+- Git: keeps an existing name and email, otherwise asks for them
+- zsh as the default shell
 
----
-
-## Directory Structure
-
-```
-dotfiles/
-├── macos/                      # macOS-only configs
-│   ├── sketchybar/             # Top status bar (Catppuccin Mocha)
-│   ├── bottombar/              # Bottom status bar (system monitoring)
-│   ├── aerospace/              # Aerospace window manager
-│   ├── ghostty/                # Ghostty terminal emulator
-│   ├── colors.sh               # Catppuccin Mocha color palette
-│   └── icons.sh                # Nerd Font icon definitions
-├── shared/                     # Cross-platform configs
-│   ├── zsh/                    # Zsh configuration
-│   ├── p10k/                   # Powerlevel10k theme
-│   ├── nvim/                   # Neovim (LazyVim) configuration
-│   ├── tmux/                   # oh-my-tmux customization
-│   └── git/                    # Git configuration
-├── packages/                   # Package lists (brew, apt, winget)
-└── install.sh                  # Bootstrap installer (cross-platform)
-```
+To add a tool or app, add it to the matching file in `packages/`.
 
 ---
 
-## Required Tools
+## Shell
 
-Installed automatically by `install.sh`:
-- zsh, tmux, neovim, git, curl, fzf
-- lazygit, lazydocker, fastfetch
-- ripgrep, fd
-- sketchybar (macOS only)
-- win32yank (WSL only)
+- Starts tmux automatically, and runs fastfetch when a new tmux window opens
+- On WSL:
+
+| Alias      | Does                               |
+|------------|------------------------------------|
+| `explorer` | Opens Windows Explorer             |
+| `winopen`  | Opens the current folder in Explorer |
+| `clip`     | Copies to the Windows clipboard    |
+| `cdwin`    | Goes to your Windows home folder   |
+
+## tmux
+
+Prefix is `Ctrl+z`.
+
+| Keys       | Does                          |
+|------------|-------------------------------|
+| `prefix g` | lazygit popup                 |
+| `prefix D` | lazydocker popup              |
+| `prefix s` | lazysql popup                 |
+| `prefix J` | Session picker (fzf)          |
+| `prefix M` | Menu to edit `.zshrc` or the tmux config |
+
+Copying in copy mode goes to the system clipboard (`pbcopy` on macOS,
+`clip.exe` on WSL). vim-tmux-navigator moves between tmux and Neovim panes
+with the same keys.
+
+## Neovim
+
+LazyVim with Catppuccin Mocha, roslyn.nvim for C#, conform.nvim with
+csharpier, and Harpoon 2. Keybindings are in [KEYBINDINGS.md](KEYBINDINGS.md).
 
 ---
 
 ## Notes
 
-- Sensitive files (`.ssh/`, `.zsh_history`) are not tracked
-- Work machines prompt for git identity (no credentials stored)
-- WSL uses `clip.exe` for clipboard integration
-- Popups require: lazygit, lazydocker, lazysql
-- oh-my-tmux config lives at `~/.config/tmux/tmux.conf.local` (XDG path)
+- Secrets aren't tracked: no SSH keys, shell history or work git identity
+- To change the prompt, run `p10k configure`

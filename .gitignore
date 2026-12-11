@@ -46,8 +46,7 @@ __pycache__/
 # ================================
 # Neovim
 # ================================
-shared/nvim/.repro/
-shared/nvim/lazy-lock.json
+**/.config/nvim/.repro/
 **/.config/nvim/lazy-lock.json
 
 # ================================
