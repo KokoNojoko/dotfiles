@@ -4,13 +4,10 @@ source "$HOME/.config/colors.sh"
 source "$HOME/.config/icons.sh"
 
 if [ -n "$INFO" ]; then
-  STATE="$(echo "$INFO" | jq -r '.state')"
-  TITLE="$(echo "$INFO" | jq -r '.title')"
-  ARTIST="$(echo "$INFO" | jq -r '.artist')"
-  APP="$(echo "$INFO" | jq -r '.app')"
-  if [ "$APP" != "Music" ] && [ "$APP" != "" ]; then
-    exit 0
-  fi
+  # INFO is the payload of Music's com.apple.Music.playerInfo notification
+  STATE="$(jq -r '."Player State" // "" | ascii_downcase' <<<"$INFO")"
+  TITLE="$(jq -r '.Name // ""' <<<"$INFO")"
+  ARTIST="$(jq -r '.Artist // ""' <<<"$INFO")"
 elif pgrep -xq Music; then
   # Only query Music if it is already running; `tell application` would launch it
   STATE=$(osascript -e 'tell application "Music" to get player state as string' 2>/dev/null)

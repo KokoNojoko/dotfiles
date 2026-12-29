@@ -72,10 +72,12 @@ sketchybar --add item music.title left \
                              background.border_width=0 \
                              background.height=24
 
-sketchybar --add item music.anchor left \
+# media_change no longer fires on current macOS, so listen to Music.app directly
+sketchybar --add event music_change com.apple.Music.playerInfo \
+           --add item music.anchor left \
            --set music.anchor script="$PLUGIN_DIR/music.sh" \
                               drawing=off \
-           --subscribe music.anchor media_change
+           --subscribe music.anchor music_change
 
 sketchybar --add bracket music music.icon music.title \
            --set music background.color=$COLOR_BACKGROUND background.border_color=$COLOR_DEFAULT
