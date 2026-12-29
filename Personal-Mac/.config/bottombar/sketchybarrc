@@ -33,7 +33,6 @@ bottombar --add item aerospace_mode left \
           --set aerospace_mode padding_left=3 padding_right=10 \
                                update_freq=60 \
                                script="$PLUGIN_DIR/aerospace.sh" \
-                               click_script="$PLUGIN_DIR/aerospace_click.sh" \
           --subscribe aerospace_mode mouse.clicked aerospace_workspace_change front_app_switched
 
 bottombar --add bracket aerospace aerospace_mode \
